@@ -1,0 +1,83 @@
+"""Speak the given text in the Jarvis voice, in near real time, then exit.
+
+    .venv/bin/python speak.py "Good evening, sir. All systems are online."
+    .venv/bin/python speak.py --quality medium "Faster, slightly rougher voice."
+    echo "Text from a pipe" | .venv/bin/python speak.py -
+
+Uses Piper (small VITS model on onnxruntime). Sentences are synthesized one by
+one and pushed to the speaker as soon as each is ready, so playback starts after
+the first sentence instead of after the whole text.
+"""
+import argparse
+import queue
+import threading
+import sys
+import time
+import warnings
+from pathlib import Path
+
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import sounddevice as sd
+from piper_tts import PiperVoice, SynthesisConfig
+
+HERE = Path(__file__).resolve().parent
+
+p = argparse.ArgumentParser(description="Speak text in the Jarvis voice.")
+p.add_argument("text", nargs="+", help="text to speak, or - to read stdin")
+p.add_argument("--quality", choices=["high", "medium"], default="high")
+p.add_argument("--speed", type=float, default=1.0, help=">1 faster, <1 slower")
+p.add_argument("--timing", action="store_true", help="print latency stats to stderr")
+args = p.parse_args()
+
+text = sys.stdin.read() if args.text == ["-"] else " ".join(args.text)
+text = text.strip()
+if not text:
+    sys.exit(0)
+
+t0 = time.perf_counter()
+voice = PiperVoice.load(str(HERE / "voice" / "piper" / f"jarvis-{args.quality}.onnx"))
+cfg = SynthesisConfig(
+    length_scale=voice.config.length_scale / args.speed,
+    noise_scale=voice.config.noise_scale,
+    noise_w_scale=voice.config.noise_w_scale,
+)
+t_load = time.perf_counter()
+
+# Synthesize in a background thread so the next sentence is ready before the
+# current one finishes playing (no gaps between sentences).
+q = queue.Queue(maxsize=8)
+
+
+def producer():
+    try:
+        for chunk in voice.synthesize(text, syn_config=cfg):  # one chunk per sentence
+            audio = chunk.audio_float_array.astype(np.float32)
+            pause = np.zeros(int(0.12 * chunk.sample_rate), np.float32)
+            q.put((chunk.sample_rate, np.concatenate([audio, pause])))
+    finally:
+        q.put(None)
+
+
+threading.Thread(target=producer, daemon=True).start()
+stream = None
+first_audio = None
+total_samples, sr = 0, 22050
+while (item := q.get()) is not None:
+    sr, audio = item
+    if stream is None:
+        stream = sd.OutputStream(samplerate=sr, channels=1, dtype="float32")
+        stream.start()
+        first_audio = time.perf_counter()
+    stream.write(audio)
+    total_samples += len(audio)
+
+if stream is not None:
+    stream.stop()  # returns after the buffered audio has finished playing
+    stream.close()
+
+if args.timing and first_audio:
+    done = time.perf_counter()
+    print(f"model load {t_load - t0:.2f}s | first sound after {first_audio - t0:.2f}s | "
+          f"{total_samples / sr:.1f}s of speech | total {done - t0:.2f}s", file=sys.stderr)
