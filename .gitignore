@@ -1,0 +1,10 @@
+# Local Python environments (the skill builds its own on first run)
+.venv/
+__pycache__/
+
+# Runtime files from /jarvis (jarvis_say.sh)
+run/
+
+# Backups and macOS clutter
+*.orig
+.DS_Store
