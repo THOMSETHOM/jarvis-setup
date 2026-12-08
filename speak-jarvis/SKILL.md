@@ -33,13 +33,14 @@ Examples:
 
 `speak.py` sits in this skill's own folder (its base directory). Run it with the Bash tool, with
 `${CLAUDE_SKILL_DIR}` replaced by that folder's absolute path if it was not filled in, and the
-JARVIS line between the `JARVIS_LINE` markers. Always use `--quality high`. Reading the text from
-stdin through a quoted heredoc keeps apostrophes and quotes safe. Give the command a timeout of
-600000 ms: the very first run installs the voice engine and downloads the voice (about 30 to 60
-seconds, needs internet), and every later run starts speaking in about a second.
+JARVIS line between the `JARVIS_LINE` markers. Do not pass `--quality`: the script uses the
+high-quality voice if it has been downloaded, and otherwise the medium voice bundled with the skill.
+Reading the text from stdin through a quoted heredoc keeps apostrophes and quotes safe. Give the
+command a timeout of 600000 ms: the very first run installs the voice engine (about 30 seconds,
+needs internet), and every later run starts speaking in about a second.
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/speak.py" --quality high - <<'JARVIS_LINE'
+python3 "${CLAUDE_SKILL_DIR}/speak.py" - <<'JARVIS_LINE'
 Good evening, sir. All systems are online.
 JARVIS_LINE
 ```
@@ -54,6 +55,9 @@ If it fails:
   `.venv` folder, and run again.
 - Linux with no sound: install PortAudio (`sudo apt install libportaudio2`), or make sure one of
   `paplay`, `aplay` or `ffplay` exists.
+
+Only if the user asks for the better voice, run the same command once with `--quality high`
+added: that downloads the high-quality voice (about 115 MB) and every later run uses it.
 
 ## 3. Reply
 

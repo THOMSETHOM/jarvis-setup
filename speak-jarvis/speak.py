@@ -2,14 +2,15 @@
 """Speak text out loud in the JARVIS voice, in near real time, then exit.
 
     python3 speak.py "Good evening, sir. All systems are online."
-    python3 speak.py --quality medium "Faster, slightly rougher voice."
+    python3 speak.py --quality high "Downloads the high-quality voice once, then uses it."
     echo "Text from a pipe" | python3 speak.py -
     python3 speak.py --show --file line.txt     # type the words out as they are spoken
 
 Needs only Python 3.9+. On first run it creates a private virtual environment
-next to this file (.venv: piper-tts, onnxruntime, sounddevice; ~200 MB) and
-downloads the JARVIS voice (voice/, ~115 MB high / ~65 MB medium) from
-huggingface.co/jgkawell/jarvis. Later runs start speaking in about a second.
+next to this file (.venv: piper-tts, onnxruntime, sounddevice; ~200 MB).
+The medium JARVIS voice ships in voice/. By default the high-quality voice is
+used if it is in voice/ too; it is downloaded (~115 MB, from
+huggingface.co/jgkawell/jarvis) only when you run with --quality high.
 
 Uses Piper (small VITS model on onnxruntime). Sentences are synthesized one by
 one and pushed to the speaker as soon as each is ready. --show prints each word
@@ -118,7 +119,9 @@ except ImportError:  # older piper-tts releases
 p = argparse.ArgumentParser(description="Speak text in the Jarvis voice.")
 p.add_argument("text", nargs="*", help="text to speak, or - to read stdin")
 p.add_argument("--file", help="read the text from this file")
-p.add_argument("--quality", choices=["high", "medium"], default="high")
+p.add_argument("--quality", choices=["auto", "high", "medium"], default="auto",
+               help="auto (default): high if it has been downloaded, else the bundled medium voice; "
+                    "high: use (and download if needed) the high-quality voice")
 p.add_argument("--speed", type=float, default=1.0, help=">1 faster, <1 slower")
 p.add_argument("--show", action="store_true", help="type the words out in sync with the speech")
 p.add_argument("--timing", action="store_true", help="print latency stats to stderr")
@@ -135,7 +138,10 @@ if not text:
     sys.exit(0)
 
 t0 = time.perf_counter()
-voice = PiperVoice.load(str(ensure_voice(args.quality)))
+quality = args.quality
+if quality == "auto":
+    quality = "high" if (VOICE_DIR / "jarvis-high.onnx").exists() else "medium"
+voice = PiperVoice.load(str(ensure_voice(quality)))
 cfg = SynthesisConfig(
     length_scale=voice.config.length_scale / args.speed,
     noise_scale=voice.config.noise_scale,

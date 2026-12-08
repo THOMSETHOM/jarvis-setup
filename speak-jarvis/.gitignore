@@ -1,4 +1,7 @@
 .venv/
-voice/
+# ship only the medium voice; the high one (114 MB, over GitHub's 100 MB limit) is downloaded on demand
+voice/*
+!voice/jarvis-medium.onnx
+!voice/jarvis-medium.onnx.json
 __pycache__/
 .DS_Store

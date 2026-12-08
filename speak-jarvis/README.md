@@ -16,9 +16,19 @@ near real time (the first sound comes about a second in).
 2. Start a new Claude Code session and type `/speak-jarvis good morning`.
 
 That is all. You need Python 3.9 or newer as `python3` and internet access the first time. The
-first run takes about 30–60 seconds: it creates a private `.venv` inside the skill folder
-(piper-tts, onnxruntime, sounddevice; about 200 MB) and downloads the voice (about 115 MB) into
-`voice/`. Nothing is installed system-wide.
+first run takes about 30 seconds: it creates a private `.venv` inside the skill folder
+(piper-tts, onnxruntime, sounddevice; about 200 MB). Nothing is installed system-wide.
+
+## Voices
+
+The medium JARVIS voice (64 MB) ships in `voice/`. A better, high-quality voice (114 MB) is
+too big for GitHub, so it is downloaded on request:
+
+```bash
+python3 ~/.claude/skills/speak-jarvis/speak.py --quality high "Upgrading my voice, sir."
+```
+
+After that the skill always uses the high-quality voice; until then it uses the medium one.
 
 ## Use it without Claude
 
@@ -27,7 +37,7 @@ python3 ~/.claude/skills/speak-jarvis/speak.py "Good evening, sir."
 python3 ~/.claude/skills/speak-jarvis/speak.py --show "Types the words as they are spoken."
 ```
 
-Options: `--quality high|medium` (medium starts a little faster and sounds rougher), `--speed 1.1`,
+Options: `--quality auto|high|medium` (auto, the default, picks high when it has been downloaded), `--speed 1.1`,
 `--show`, `--timing`, `-` to read the text from stdin, `--file path.txt`.
 
 ## Platforms
