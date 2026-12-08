@@ -49,7 +49,7 @@ if not text:
     sys.exit(0)
 
 t0 = time.perf_counter()
-voice = PiperVoice.load(str(HERE / "voice" / "piper" / f"jarvis-{args.quality}.onnx"))
+voice = PiperVoice.load(str(HERE / "speak-jarvis" / "voice" / f"jarvis-{args.quality}.onnx"))
 cfg = SynthesisConfig(
     length_scale=voice.config.length_scale / args.speed,
     noise_scale=voice.config.noise_scale,
